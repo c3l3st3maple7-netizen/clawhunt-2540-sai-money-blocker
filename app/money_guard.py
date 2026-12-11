@@ -15,6 +15,11 @@ unit-based allow rules and never reported. The allow list is unit-based on purpo
 noun never exempts a price.
 
 Adding or disabling a rule is a YAML edit; no code change is needed.
+
+The rule table is operator-controlled: the host application passes its path at start-up and it is
+never uploaded by a user or read from a request body. Rules are compiled once and validated
+(pattern length, regex syntax, and a short ReDoS probe on adversarial inputs) so a bad rule fails
+the boot instead of stalling the request path.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +42,9 @@ ERROR_CODE = "MONEY_IN_OUTPUT"
 # 全角数字/百分号/句点 → 半角，1 字符换 1 字符，所以偏移量不变
 _FULLWIDTH = str.maketrans("０１２３４５６７８９％．，", "0123456789%.,")
 _CJK = r"\u4e00-\u9fff"
+MAX_PATTERN_CHARS = 300
+_PROBE_BUDGET_SECONDS = 0.25
+_PROBE_INPUTS = ("a" * 26 + "!", "1" * 26 + "x", "ab" * 13 + "!", "(" * 16 + "a" + ")" * 16)
 
 
 @dataclass(frozen=True)
@@ -84,16 +93,16 @@ class MoneyGuard:
         if not isinstance(raw, dict):
             raise ValueError(f"rule table must be a mapping: {self.rules_path}")
         self.rules = raw
-        self._content = [
-            (rule, re.compile(str(rule["pattern"])))
-            for rule in raw.get("content_rules", [])
-            if rule.get("enabled", True)
-        ]
-        self._allow = [
-            (rule, re.compile(str(rule["pattern"])))
-            for rule in raw.get("allow_rules", [])
-            if rule.get("enabled", True)
-        ]
+        content: list[tuple[dict[str, Any], re.Pattern[str]]] = []
+        allow: list[tuple[dict[str, Any], re.Pattern[str]]] = []
+        seen: set[str] = set()
+        for section, target in (("content_rules", content), ("allow_rules", allow)):
+            for rule in raw.get(section, []):
+                rule_id = _check_rule_identity(rule, section, seen)
+                if rule.get("enabled", True):
+                    target.append((rule, _compile_rule(rule, rule_id)))
+        self._content = content
+        self._allow = allow
 
     # -- public API --------------------------------------------------------
     def check(self, output_json: Any, task_type: str = "lead_assess") -> list[Hit]:
@@ -158,6 +167,36 @@ class MoneyGuard:
         for _rule, pattern in self._allow:
             spans.extend((match.start(), match.end()) for match in pattern.finditer(text))
         return spans
+
+
+def _check_rule_identity(rule: dict[str, Any], section: str, seen: set[str]) -> str:
+    rule_id = rule.get("id")
+    if not isinstance(rule_id, str) or not rule_id.strip():
+        raise ValueError(f"{section}: every rule needs a non-empty id")
+    rule_id = rule_id.strip()
+    if rule_id in seen:
+        raise ValueError(f"duplicate rule id: {rule_id}")
+    seen.add(rule_id)
+    return rule_id
+
+
+def _compile_rule(rule: dict[str, Any], rule_id: str) -> re.Pattern[str]:
+    """Compile and sanity-check one rule so a bad pattern fails at boot, not under load."""
+    pattern = rule.get("pattern")
+    if not isinstance(pattern, str) or not pattern:
+        raise ValueError(f"rule {rule_id}: pattern must be a non-empty string")
+    if len(pattern) > MAX_PATTERN_CHARS:
+        raise ValueError(f"rule {rule_id}: pattern longer than {MAX_PATTERN_CHARS} characters")
+    try:
+        compiled = re.compile(pattern)
+    except re.error as exc:
+        raise ValueError(f"rule {rule_id}: invalid regex: {exc}") from exc
+    for probe in _PROBE_INPUTS:
+        started = time.perf_counter()
+        compiled.search(probe)
+        if time.perf_counter() - started > _PROBE_BUDGET_SECONDS:
+            raise ValueError(f"rule {rule_id}: pattern looks catastrophic (ReDoS probe)")
+    return compiled
 
 
 def _child(path: str, key: str) -> str:

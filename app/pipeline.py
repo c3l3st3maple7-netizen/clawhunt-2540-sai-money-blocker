@@ -7,6 +7,9 @@ The rule「金额一律由程序按价格规则表计算，AI 不算钱」is enf
 3. money hit → feed the hits back to the model **once** (``on_hit``) and call again;
 4. still money → ``status="failed"``, ``error_code=MONEY_IN_OUTPUT``, no review entry, and the
    output is never returned to the caller (so it cannot be shown to the user).
+
+``guard_output`` holds that logic and touches no database, so the fail-closed behaviour (AC3) can
+be verified offline; ``run_task`` adds the review-queue write on top of it.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import DateTime, Index, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -50,6 +53,31 @@ class ReviewQueueEntry(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ReviewSink(Protocol):
+    """Where a clean output goes; a database session, an in-memory list, a queue."""
+
+    def add_review(
+        self,
+        *,
+        org_id: uuid.UUID,
+        site_id: uuid.UUID,
+        task_type: str,
+        payload: dict[str, Any],
+        created_by: uuid.UUID | None = None,
+    ) -> str: ...
+
+
+@dataclass
+class GuardedOutput:
+    """Result of the guard loop; ``output`` stays ``None`` unless the model produced clean JSON."""
+
+    status: str
+    attempts: int
+    error_code: str | None = None
+    hits: list[Hit] = field(default_factory=list)
+    output: dict[str, Any] | None = None
+
+
 @dataclass
 class TaskResult:
     status: str
@@ -57,6 +85,54 @@ class TaskResult:
     error_code: str | None = None
     hits: list[Hit] = field(default_factory=list)
     review_id: str | None = None
+
+
+def guard_output(
+    call: Callable[[int], dict[str, Any]],
+    task_type: str,
+    guard: MoneyGuard | None = None,
+    max_attempts: int = 2,
+    on_hit: Callable[[int, list[Hit]], None] | None = None,
+) -> GuardedOutput:
+    """Call the model, guard the output, retry exactly once, fail closed when money survives."""
+    guard = guard or MoneyGuard()
+    last_hits: list[Hit] = []
+    for attempt in range(max_attempts):
+        output = call(attempt)
+        hits = guard.check(output, task_type)
+        if not hits:
+            return GuardedOutput(status="ok", attempts=attempt + 1, output=output)
+        last_hits = hits
+        if on_hit is not None and attempt + 1 < max_attempts:
+            on_hit(attempt, hits)
+    return GuardedOutput(
+        status="failed", attempts=max_attempts, error_code=ERROR_CODE, hits=last_hits
+    )
+
+
+class _SessionSink:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def add_review(
+        self,
+        *,
+        org_id: uuid.UUID,
+        site_id: uuid.UUID,
+        task_type: str,
+        payload: dict[str, Any],
+        created_by: uuid.UUID | None = None,
+    ) -> str:
+        entry = ReviewQueueEntry(
+            org_id=org_id,
+            site_id=site_id,
+            task_type=task_type,
+            payload=payload,
+            created_by=created_by,
+        )
+        self.session.add(entry)
+        self.session.flush()
+        return str(entry.id)
 
 
 def run_task(
@@ -69,25 +145,23 @@ def run_task(
     max_attempts: int = 2,
     created_by: uuid.UUID | None = None,
     on_hit: Callable[[int, list[Hit]], None] | None = None,
+    sink: ReviewSink | None = None,
 ) -> TaskResult:
-    """Call the model, guard the output, retry once, and fail closed when money survives."""
-    guard = guard or MoneyGuard()
-    last_hits: list[Hit] = []
-    for attempt in range(max_attempts):
-        output = call(attempt)
-        hits = guard.check(output, task_type)
-        if not hits:
-            entry = ReviewQueueEntry(
-                org_id=org_id,
-                site_id=site_id,
-                task_type=task_type,
-                payload=output,
-                created_by=created_by,
-            )
-            session.add(entry)
-            session.flush()
-            return TaskResult(status="ok", attempts=attempt + 1, review_id=str(entry.id))
-        last_hits = hits
-        if on_hit is not None and attempt + 1 < max_attempts:
-            on_hit(attempt, hits)
-    return TaskResult(status="failed", attempts=max_attempts, error_code=ERROR_CODE, hits=last_hits)
+    """``guard_output`` plus the review-queue write; a failed task writes nothing."""
+    outcome = guard_output(call, task_type, guard=guard, max_attempts=max_attempts, on_hit=on_hit)
+    if outcome.status != "ok" or outcome.output is None:
+        return TaskResult(
+            status=outcome.status,
+            attempts=outcome.attempts,
+            error_code=outcome.error_code,
+            hits=outcome.hits,
+        )
+    target = sink or _SessionSink(session)
+    review_id = target.add_review(
+        org_id=org_id,
+        site_id=site_id,
+        task_type=task_type,
+        payload=outcome.output,
+        created_by=created_by,
+    )
+    return TaskResult(status="ok", attempts=outcome.attempts, review_id=review_id)

@@ -133,13 +133,19 @@ CREATE TABLE review_queue (
 | --- | --- | --- |
 | 1 | 120 条中 60 条金额全部命中，60 条非金额误报 ≤ 2 | `test_ac1_sample[M001…N060]`（120 个参数化用例，金额样例逐条断言预期规则）、`test_ac1_dataset_shape_and_budget` |
 | 2 | 任一 Schema 加 `total` 时 lint 退出码非零 | `test_ac2_total_added_to_a_schema_fails`、`test_ac2_nested_money_field_fails`、`test_ac2_repo_schemas_pass`、`test_ac2_camel_case_suffix_and_chinese_names` |
-| 3 | FakeLLM 连续两次含「¥」→ failed / MONEY_IN_OUTPUT / 无复核条目 | `test_ac3_two_money_answers_fail_closed_without_review_entry` |
+| 3 | FakeLLM 连续两次含「¥」→ failed / MONEY_IN_OUTPUT / 无复核条目 | `test_ac3_offline_two_money_outputs_fail_closed`（无数据库即可复现）、`test_ac3_failed_task_never_reaches_the_review_sink`、`test_ac3_two_money_answers_fail_closed_without_review_entry`（真实 PostgreSQL 行数断言） |
 
-另有内容层各写法、全角归一、嵌套路径、允许名单、规则热加载、CLI 退出码、纠错一次成功、task_type 透传等用例；总 160 例。
+另有内容层各写法、全角归一、嵌套路径、允许名单、规则热加载、CLI 退出码、纠错一次成功、task_type 透传等用例；总 166 例。
 
 ## 实测结果
 
 见 `docs/test-results.txt`：PostgreSQL 16.4（TCP + SCRAM-SHA-256）上 ruff `All checks passed!`、mypy `Success: no issues found`、pytest 全绿；GitHub Actions（3.11/3.12 双矩阵 + `postgres:16` 服务容器）在该 commit 上全部 success。
+
+## 安全与健壮性
+
+- 规则表由运维在启动时以文件路径注入（`MoneyGuard(rules_path)`），不接受用户上传或请求体输入；正则只在构造/`reload()` 时编译一次。
+- 加载时校验：规则 id 非空且不重复、pattern 长度 ≤ 300、正则语法合法，并对 `(a+)+$` 这类灾难性回溯做 4 组对抗输入的探测（单次 > 0.25s 即拒绝启动），避免 ReDoS 进入请求路径。
+- 扫描只做本地字符串正则，无网络、无磁盘 IO；命中即失败关闭，不把带金额的文本写日志或返回前端。
 
 ## 集成点与边界
 

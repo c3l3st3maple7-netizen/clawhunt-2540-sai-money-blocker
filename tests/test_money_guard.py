@@ -28,7 +28,7 @@ from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session
 
 from app.money_guard import ERROR_CODE, MoneyGuard, MoneyInOutputError
-from app.pipeline import Base, ReviewQueueEntry, run_task
+from app.pipeline import Base, ReviewQueueEntry, guard_output, run_task
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES: list[dict[str, Any]] = json.loads(
@@ -242,7 +242,81 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
     assert missing.returncode == 2
 
 
-# ── AC3 · 纠错一次，仍命中则失败且不进复核 ─────────────────────────────────
+# ── 规则表校验（配置注入的正则不能让请求路径卡死）─────────────────────────────
+def _rules_file(tmp_path: Path, pattern: str, rule_id: str = "probe_rule") -> Path:
+    rules = {"forbidden_name_parts": [], "content_rules": [{"id": rule_id, "pattern": pattern}], "allow_rules": []}
+    path = tmp_path / "rules.yaml"
+    path.write_text(json.dumps(rules), encoding="utf-8")
+    return path
+
+
+def test_catastrophic_pattern_is_rejected_at_load(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="catastrophic"):
+        MoneyGuard(_rules_file(tmp_path, "(a+)+$"))
+
+
+def test_invalid_or_long_pattern_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="invalid regex"):
+        MoneyGuard(_rules_file(tmp_path, "("))
+    with pytest.raises(ValueError, match="longer than"):
+        MoneyGuard(_rules_file(tmp_path, "a" * 301))
+
+
+def test_duplicate_rule_ids_are_rejected(tmp_path: Path) -> None:
+    rules = {
+        "content_rules": [{"id": "same", "pattern": "a"}, {"id": "same", "pattern": "b"}],
+        "allow_rules": [],
+    }
+    path = tmp_path / "rules.yaml"
+    path.write_text(json.dumps(rules), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate rule id"):
+        MoneyGuard(path)
+
+
+# ── AC3 · 无数据库也能验证 fail-closed（复现性）─────────────────────────────
+def test_ac3_offline_two_money_outputs_fail_closed() -> None:
+    replies = ["报价 ¥8000", "月租 3500 元"]
+    outcome = guard_output(lambda attempt: _output(replies[attempt]), "lead_assess")
+    assert outcome.status == "failed"
+    assert outcome.error_code == ERROR_CODE
+    assert outcome.attempts == 2
+    assert outcome.output is None, "a failed task must not hand its output to the caller"
+    assert outcome.hits
+
+
+def test_ac3_offline_retry_then_clean_is_ok() -> None:
+    seen: list[list[str]] = []
+
+    def fake_llm(attempt: int) -> dict[str, Any]:
+        return _output("报价 ¥8000" if attempt == 0 else "团队 40 人")
+
+    outcome = guard_output(
+        fake_llm, "lead_assess", on_hit=lambda attempt, hits: seen.append([hit.rule_id for hit in hits])
+    )
+    assert outcome.status == "ok"
+    assert outcome.attempts == 2
+    assert outcome.output == _output("团队 40 人")
+    assert len(seen) == 1
+
+
+def test_ac3_failed_task_never_reaches_the_review_sink() -> None:
+    class RecordingSink:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, Any]] = []
+
+        def add_review(self, **kwargs: Any) -> str:
+            self.calls.append(kwargs)
+            return "should-not-happen"
+
+    sink = RecordingSink()
+    dummy: Any = object()
+    result = run_task(dummy, ORG, SITE, "lead_assess", lambda attempt: _output("报价 ¥8000"), sink=sink)
+    assert result.status == "failed"
+    assert result.error_code == ERROR_CODE
+    assert sink.calls == [], "fail-closed must not create a review entry"
+
+
+# ── AC3 · 纠错一次，仍命中则失败且不进复核（真实 PostgreSQL）─────────────────
 @pytest.fixture()
 def session() -> Iterator[Session]:
     dsn = os.environ.get("PIC_TEST_DSN")
