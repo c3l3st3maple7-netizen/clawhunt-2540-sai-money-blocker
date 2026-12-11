@@ -1,0 +1,32 @@
+# S5-SAI-008 · poc-2540 实测原始输出
+# 2026-12-11 22:23:29 KST · 干净 venv（pip install -r requirements.txt -r requirements-dev.txt）+ 本机 PostgreSQL 16.4（TCP + SCRAM-SHA-256）
+# python: Python 3.12.16
+#   mypy              1.20.2
+#   psycopg           3.3.10
+#   psycopg-binary    3.3.10
+#   pytest            9.2.0
+#   PyYAML            6.0.4
+#   ruff              0.17.6
+#   SQLAlchemy        2.1.10
+#   types-PyYAML      6.0.12.20261206
+
+## PG_BIN=/…/postgresql/16/bin PYTHON=… sh scripts/test.sh（pg_start → ruff → mypy → pytest → pg_stop）
+postgres: PostgreSQL 16.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+All checks passed!
+Success: no issues found in 5 source files
+........................................................................ [ 45%]
+........................................................................ [ 90%]
+................                                                         [100%]
+160 passed in 5.92s
+
+## scripts/lint_schemas.py（schemas/sai）
+lead_assess.v1.json: 0 banned field(s)
+lead_enrich.v1.json: 0 banned field(s)
+checked=2 failing=0
+exit=0
+
+## python -m app.money_guard（CLI）
+{"file": "/tmp/clean.json", "task_type": "lead_assess", "ok": true, "error_code": null, "hits": []}
+exit=0
+{"file": "/tmp/dirty.json", "task_type": "lead_assess", "ok": false, "error_code": "MONEY_IN_OUTPUT", "hits": [{"layer": "content", "path": "dimensions[0]/evidence[0]", "rule": "amount_unit", "detail": "数字与金额单位相邻: 「8000 元」 @5", "snippet": "8000 元"}]}
+exit=1

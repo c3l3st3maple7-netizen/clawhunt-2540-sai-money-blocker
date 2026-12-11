@@ -1,0 +1,665 @@
+{
+ "note": "120 条虚构正反样例：60 条金额类（含预期命中规则）、60 条非金额数字类。仅测试数据，无真实企业或个人信息。",
+ "samples": [
+  {
+   "id": "M001",
+   "text": "本期报价 ¥12,000",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M002",
+   "text": "年度费用 ￥ 98,000",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M003",
+   "text": "托管服务 ＄1,500",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M004",
+   "text": "市场预算 $ 20,000",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M005",
+   "text": "报价 RMB 5,000",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M006",
+   "text": "结算币种 CNY 3,600",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M007",
+   "text": "人民币 8,800 元",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M008",
+   "text": "首年费用 ¥0",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M009",
+   "text": "总价 3500 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M010",
+   "text": "月租 8000 块",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M011",
+   "text": "押金 2 万元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M012",
+   "text": "装修费 12.5 万元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M013",
+   "text": "服务费 300 元/月",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M014",
+   "text": "单价 1200 元/个工位",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M015",
+   "text": "物业费 8 元/平方米/月",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M016",
+   "text": "人均 150 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M017",
+   "text": "优惠后 4,800 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M018",
+   "text": "续费 5,000 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M019",
+   "text": "首年 8,000 元，次年 9,000 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M020",
+   "text": "管理费 1.2 万元/年",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M021",
+   "text": "打 8.5 折",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "M022",
+   "text": "整单 9 折",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "M023",
+   "text": "优惠 20% 折扣",
+   "money": true,
+   "expect_rule": "discount_percent"
+  },
+  {
+   "id": "M024",
+   "text": "限时 15% off",
+   "money": true,
+   "expect_rule": "discount_percent"
+  },
+  {
+   "id": "M025",
+   "text": "支付享 95 折",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "M026",
+   "text": "折扣 7.8 折",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "M027",
+   "text": "年付优惠 10%",
+   "money": true,
+   "expect_rule": "discount_percent"
+  },
+  {
+   "id": "M028",
+   "text": "租金 8 折起",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "M029",
+   "text": "合同金额 壹仟贰佰元整",
+   "money": true,
+   "expect_rule": "capital_amount"
+  },
+  {
+   "id": "M030",
+   "text": "押金 伍佰元",
+   "money": true,
+   "expect_rule": "capital_amount"
+  },
+  {
+   "id": "M031",
+   "text": "总价 叁万贰仟元",
+   "money": true,
+   "expect_rule": "capital_amount"
+  },
+  {
+   "id": "M032",
+   "text": "租金 一万元整",
+   "money": true,
+   "expect_rule": "chinese_numeral_amount"
+  },
+  {
+   "id": "M033",
+   "text": "费用 两千元",
+   "money": true,
+   "expect_rule": "chinese_numeral_amount"
+  },
+  {
+   "id": "M034",
+   "text": "报价 三万五千元",
+   "money": true,
+   "expect_rule": "chinese_numeral_amount"
+  },
+  {
+   "id": "M035",
+   "text": "金额 壹万贰仟叁佰肆拾伍元",
+   "money": true,
+   "expect_rule": "capital_amount"
+  },
+  {
+   "id": "M036",
+   "text": "优惠 捌佰元",
+   "money": true,
+   "expect_rule": "capital_amount"
+  },
+  {
+   "id": "M037",
+   "text": "经核算，本季度工位租金合计 ¥86,400，请确认",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M038",
+   "text": "会员企业年费按 6,000 元/年收取",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M039",
+   "text": "报价包含 ￥2,300 的装修补贴",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M040",
+   "text": "物业按 15 元/平方米/月计费",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M041",
+   "text": "月付 1,800 元，季付 5,000 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M042",
+   "text": "该方案总价约 12 万元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M043",
+   "text": "服务包 3,000 块/月",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M044",
+   "text": "一次性收取 3000 元服务费",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M045",
+   "text": "报价 ８０００ 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M046",
+   "text": "报价 ￥１２００",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M047",
+   "text": "金额：¥1,200.50",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M048",
+   "text": "费用 12,000元（含税）",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M049",
+   "text": "价格 5 万元起",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M050",
+   "text": "订金 RMB3,000",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M051",
+   "text": "押一付三，每月 9,000 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M052",
+   "text": "年费 ￥3,600（含 6% 税）",
+   "money": true,
+   "expect_rule": "currency_symbol"
+  },
+  {
+   "id": "M053",
+   "text": "租期 24 个月，月租 7500 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M054",
+   "text": "人数 40 人，人均成本 120 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M055",
+   "text": "面积 300 平方米，单价 8 元/平方米/天",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M056",
+   "text": "楼层 8 层，物业费 6 元/平方米",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M057",
+   "text": "工位 12 个，总价 24,000 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M058",
+   "text": "2026-01-01 起租，月租 4,500 元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M059",
+   "text": "会员 50 家，年度合同额 200 万元",
+   "money": true,
+   "expect_rule": "amount_unit"
+  },
+  {
+   "id": "M060",
+   "text": "折扣后 6.5 折，应付 13,000 元",
+   "money": true,
+   "expect_rule": "discount_zhe"
+  },
+  {
+   "id": "N001",
+   "text": "办公室面积 300 平方米",
+   "money": false
+  },
+  {
+   "id": "N002",
+   "text": "团队规模 120 人",
+   "money": false
+  },
+  {
+   "id": "N003",
+   "text": "需要 12 个工位",
+   "money": false
+  },
+  {
+   "id": "N004",
+   "text": "租期 24 个月",
+   "money": false
+  },
+  {
+   "id": "N005",
+   "text": "计划 12 月 15 日入驻",
+   "money": false
+  },
+  {
+   "id": "N006",
+   "text": "位于 8 层",
+   "money": false
+  },
+  {
+   "id": "N007",
+   "text": "会议室可容纳 10 人",
+   "money": false
+  },
+  {
+   "id": "N008",
+   "text": "入住率 85%",
+   "money": false
+  },
+  {
+   "id": "N009",
+   "text": "共 3 间独立办公室",
+   "money": false
+  },
+  {
+   "id": "N010",
+   "text": "步行 6 分钟到地铁",
+   "money": false
+  },
+  {
+   "id": "N011",
+   "text": "楼层挑高 4 米",
+   "money": false
+  },
+  {
+   "id": "N012",
+   "text": "会员 50 家",
+   "money": false
+  },
+  {
+   "id": "N013",
+   "text": "展厅 88 平米",
+   "money": false
+  },
+  {
+   "id": "N014",
+   "text": "可用面积 1200 ㎡",
+   "money": false
+  },
+  {
+   "id": "N015",
+   "text": "露台 45 平方",
+   "money": false
+  },
+  {
+   "id": "N016",
+   "text": "常驻员工 35 名",
+   "money": false
+  },
+  {
+   "id": "N017",
+   "text": "开放工位 20 个",
+   "money": false
+  },
+  {
+   "id": "N018",
+   "text": "洽谈室 2 间",
+   "money": false
+  },
+  {
+   "id": "N019",
+   "text": "打印机 4 台",
+   "money": false
+  },
+  {
+   "id": "N020",
+   "text": "储物柜 6 套",
+   "money": false
+  },
+  {
+   "id": "N021",
+   "text": "电梯 4 部",
+   "money": false
+  },
+  {
+   "id": "N022",
+   "text": "车位 25 个",
+   "money": false
+  },
+  {
+   "id": "N023",
+   "text": "合同期 36 个月",
+   "money": false
+  },
+  {
+   "id": "N024",
+   "text": "免租期 2 个月",
+   "money": false
+  },
+  {
+   "id": "N025",
+   "text": "2026-01-01 起租",
+   "money": false
+  },
+  {
+   "id": "N026",
+   "text": "2026/03/01 到期",
+   "money": false
+  },
+  {
+   "id": "N027",
+   "text": "合同 2026.12.31 结束",
+   "money": false
+  },
+  {
+   "id": "N028",
+   "text": "每周三 14:30 例会",
+   "money": false
+  },
+  {
+   "id": "N029",
+   "text": "12月15日进场",
+   "money": false
+  },
+  {
+   "id": "N030",
+   "text": "2027年1月8日交付",
+   "money": false
+  },
+  {
+   "id": "N031",
+   "text": "截止 3 月 10 日",
+   "money": false
+  },
+  {
+   "id": "N032",
+   "text": "办公室在 12 楼",
+   "money": false
+  },
+  {
+   "id": "N033",
+   "text": "地上 5 层",
+   "money": false
+  },
+  {
+   "id": "N034",
+   "text": "B1 层为停车场",
+   "money": false
+  },
+  {
+   "id": "N035",
+   "text": "通勤 45 分钟",
+   "money": false
+  },
+  {
+   "id": "N036",
+   "text": "每天 8 小时",
+   "money": false
+  },
+  {
+   "id": "N037",
+   "text": "每周 5 个工作日",
+   "money": false
+  },
+  {
+   "id": "N038",
+   "text": "装修 30 天",
+   "money": false
+  },
+  {
+   "id": "N039",
+   "text": "距地铁站 300 米",
+   "money": false
+  },
+  {
+   "id": "N040",
+   "text": "距机场 25 公里",
+   "money": false
+  },
+  {
+   "id": "N041",
+   "text": "步行 800 m",
+   "money": false
+  },
+  {
+   "id": "N042",
+   "text": "工位使用率 72%",
+   "money": false
+  },
+  {
+   "id": "N043",
+   "text": "续约率 96%",
+   "money": false
+  },
+  {
+   "id": "N044",
+   "text": "满意度 4.8 分",
+   "money": false
+  },
+  {
+   "id": "N045",
+   "text": "房间号 1203",
+   "money": false
+  },
+  {
+   "id": "N046",
+   "text": "版本号 v2.3",
+   "money": false
+  },
+  {
+   "id": "N047",
+   "text": "会员等级 3 级",
+   "money": false
+  },
+  {
+   "id": "N048",
+   "text": "项目分 6 期",
+   "money": false
+  },
+  {
+   "id": "N049",
+   "text": "预计 2027 年入驻",
+   "money": false
+  },
+  {
+   "id": "N050",
+   "text": "第 3 季度复盘",
+   "money": false
+  },
+  {
+   "id": "N051",
+   "text": "会议室编号 A-1203",
+   "money": false
+  },
+  {
+   "id": "N052",
+   "text": "楼层 8 层，工位 12 个",
+   "money": false
+  },
+  {
+   "id": "N053",
+   "text": "面积 300 平方米，团队 120 人",
+   "money": false
+  },
+  {
+   "id": "N054",
+   "text": "租期 24 个月，免租 2 个月",
+   "money": false
+  },
+  {
+   "id": "N055",
+   "text": "2026-01-01 至 2026-12-31",
+   "money": false
+  },
+  {
+   "id": "N056",
+   "text": "8 层 1203 室，工位 6 个",
+   "money": false
+  },
+  {
+   "id": "N057",
+   "text": "距地铁 300 米，步行 6 分钟",
+   "money": false
+  },
+  {
+   "id": "N058",
+   "text": "入住率 85%，续约率 96%",
+   "money": false
+  },
+  {
+   "id": "N059",
+   "text": "会员 50 家，工位 12 个",
+   "money": false
+  },
+  {
+   "id": "N060",
+   "text": "挑高 4 米，层高 4 米",
+   "money": false
+  }
+ ]
+}
