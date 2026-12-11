@@ -59,7 +59,7 @@ jobs:
         run: mypy app tests scripts
 
       - name: pytest (real PostgreSQL 16)
-        run: pytest -q
+        run: pytest
 
       - name: money_guard CLI smoke test
         run: |
