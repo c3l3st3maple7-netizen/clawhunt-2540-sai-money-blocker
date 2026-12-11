@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: ruff + mypy + pytest + schema lint (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qa_2540
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qa_2540"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PIC_TEST_DSN: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/qa_2540
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Schema lint (money field names)
+        run: python scripts/lint_schemas.py
+
+      - name: ruff
+        run: ruff check --force-exclude app tests scripts
+
+      - name: mypy
+        run: mypy app tests scripts
+
+      - name: pytest (real PostgreSQL 16)
+        run: pytest -q
+
+      - name: money_guard CLI smoke test
+        run: |
+          printf '%s' '{"evidence":["面积 300 平方米，团队 120 人"]}' > /tmp/clean.json
+          python -m app.money_guard /tmp/clean.json
+          printf '%s' '{"evidence":["报价 8000 元"]}' > /tmp/dirty.json
+          if python -m app.money_guard /tmp/dirty.json; then
+            echo "money_guard CLI failed to intercept a price" >&2
+            exit 1
+          fi
